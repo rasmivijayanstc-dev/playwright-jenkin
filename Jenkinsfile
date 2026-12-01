@@ -40,6 +40,20 @@ pipeline {
                 bat 'mvn clean test'
             }
         }
+        
+        
+		stage('Docker Image Build') {
+		    steps {
+		        bat 'docker build -t playwright-test-image .'
+		    }
+		}
+		
+		stage('Run Playwright Tests in Docker') {
+		    steps {
+		        bat 'docker run --rm -v "%CD%\\target:/app/target" playwright-test-image'
+		    }
+		}   
+        
     }
 
     post {
