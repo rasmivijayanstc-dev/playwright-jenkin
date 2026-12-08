@@ -34,6 +34,12 @@ pipeline {
                 bat 'kubectl version --client'
             }
         }
+        stage('Check Kubernetes Configuration') {
+		    steps {
+		        bat 'kubectl config current-context'
+		        bat 'kubectl config view --minify -o jsonpath="{.clusters[0].cluster.server}"'
+		    }
+		}
 
         stage('Build Docker Image') {
             steps {
