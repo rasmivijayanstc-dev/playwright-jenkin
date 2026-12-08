@@ -1,10 +1,15 @@
-
+```groovy
 pipeline {
+
     agent any
 
     tools {
         jdk 'JDK17'
         maven 'Maven'
+    }
+
+    environment {
+        DOCKER_IMAGE = 'rasmistc/playwright-test-image'
     }
 
     triggers {
@@ -26,50 +31,81 @@ pipeline {
             steps {
                 bat 'java -version'
                 bat 'mvn -version'
+                bat 'docker --version'
+                bat 'kubectl version --client'
             }
         }
 
-        stage('Install Playwright Browser') {
+        stage('Build Docker Image') {
             steps {
-                bat 'mvn exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install chromium"'
+                bat 'docker build -t %DOCKER_IMAGE%:latest .'
             }
         }
 
-        stage('Run Playwright Tests') {
+        stage('Push Image to Docker Hub') {
             steps {
-                bat 'mvn clean test'
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+                    bat 'echo %DOCKERHUB_TOKEN%| docker login -u %DOCKERHUB_USER% --password-stdin'
+
+                    bat 'docker push %DOCKER_IMAGE%:latest'
+
+                    bat 'docker logout'
+                }
             }
         }
-        
-        
-		stage('Docker Image Build') {
-		    steps {
-		        bat 'docker build -t playwright-test-image .'
-		    }
-		}
-		
-		stage('Run Playwright Tests in Docker') {
-		    steps {
-		        bat 'docker run --rm -v "%CD%\\target:/app/target" playwright-test-image'
-		    }
-		}   
-        
+
+        stage('Delete Previous Kubernetes Job') {
+            steps {
+                bat 'kubectl delete job playwright-test-job --ignore-not-found=true'
+            }
+        }
+
+        stage('Deploy Tests in Kubernetes') {
+            steps {
+                bat 'kubectl apply -f playwright-job.yaml'
+            }
+        }
+
+        stage('Check Kubernetes Pod') {
+            steps {
+                bat 'kubectl get pods'
+            }
+        }
+
+        stage('Wait and Get Test Results') {
+            steps {
+                script {
+                    def waitStatus = bat(
+                        returnStatus: true,
+                        script: 'kubectl wait --for=condition=complete job/playwright-test-job --timeout=300s'
+                    )
+
+                    bat 'kubectl logs job/playwright-test-job'
+
+                    if (waitStatus != 0) {
+                        error('Kubernetes Playwright test execution failed!')
+                    }
+                }
+            }
+        }
     }
 
     post {
         always {
-            junit allowEmptyResults: true,
-                  testResults: '**/target/surefire-reports/*.xml'
-
-            echo 'Playwright execution completed'
+            echo 'Playwright Kubernetes execution completed'
         }
 
         success {
-            echo 'All tests executed successfully!'
+            echo 'All Playwright tests executed successfully in Kubernetes!'
         }
 
         failure {
-            echo 'Playwright test execution failed!'
+            echo 'Playwright Kubernetes test execution failed!'
         }
     }
 }
+```

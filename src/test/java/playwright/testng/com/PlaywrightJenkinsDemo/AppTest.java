@@ -1,41 +1,48 @@
+
 package playwright.testng.com.PlaywrightJenkinsDemo;
 
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
-import com.microsoft.playwright.Browser;
-import com.microsoft.playwright.BrowserType;
-import com.microsoft.playwright.Page;
-import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.*;
 
 public class AppTest {
-@Test
-public void loginTest() {
 
-    Playwright playwright = Playwright.create();
+    @Test
+    public void loginTest() {
 
-    Browser browser = playwright.chromium().launch(
-        new BrowserType.LaunchOptions()
-            .setHeadless(true)
-    );
+        Playwright playwright = Playwright.create();
 
-    Page page = browser.newPage();
+        try {
 
-    page.navigate("https://www.saucedemo.com/");
+            Browser browser = playwright.chromium().launch(
+                new BrowserType.LaunchOptions()
+                    .setHeadless(true)
+            );
 
-    page.locator("#user-name").fill("standard_user");
+            try {
+                Page page = browser.newPage();
 
-    page.locator("#password").fill("secret_sauce");
+                page.navigate("https://www.saucedemo.com/");
 
-    page.locator("#login-button").click();
+                page.locator("#user-name").fill("standard_user");
 
-    String title = page.locator(".title").textContent();
+                page.locator("#password").fill("secret_sauce");
 
-    Assert.assertEquals(title, "Products");
+                page.locator("#login-button").click();
 
-    System.out.println("Login Successful!");
+                String title = page.locator(".title").textContent();
 
-    browser.close();
-    //playwright.close();
-}
+                Assert.assertEquals(title.trim(), "Products");
+
+                System.out.println("Login Successful!");
+
+            } finally {
+                browser.close();
+            }
+
+        } finally {
+            playwright.close();
+        }
+    }
 }
