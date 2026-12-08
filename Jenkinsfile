@@ -9,6 +9,7 @@ pipeline {
 
     environment {
         DOCKER_IMAGE = 'rasmistc/playwright-test-image'
+        KUBECONFIG = 'C:\\Users\\rasmi\\.kube\\config'
     }
 
     triggers {
